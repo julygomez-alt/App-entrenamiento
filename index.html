@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Series">
+<title>Series: diario de fuerza</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f7faf9;--card:#fff;--ink:#1e4648;--soft:#6b7f80;--line:#e1ebe8;--teal:#2f8f7e;--blue:#3563e0;--red:#b83d6e;--mint:#e2f3ee}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:linear-gradient(var(--mint),var(--bg) 320px) no-repeat,var(--bg);color:var(--ink);font:16px/1.4 "DM Sans",system-ui,sans-serif;padding:env(safe-area-inset-top) 18px calc(110px + env(safe-area-inset-bottom))}
+main{max-width:520px;margin:auto}
+h1{font-size:32px;margin:20px 0 14px}h2{font-size:20px;margin:26px 0 10px}
+input,select,button{font:inherit;color:inherit;border:1px solid var(--line);border-radius:16px;padding:13px;background:var(--card);width:100%;min-width:0}
+button{font-weight:700}
+.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.row{display:flex;gap:8px;margin:8px 0}
+.item,.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px 16px;margin-bottom:10px;box-shadow:0 6px 18px #1e46480d}
+.item{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.item button{width:auto;padding:6px 12px;color:var(--red)}
+.soft{color:var(--soft)}
+.week{display:grid;grid-template-columns:repeat(7,1fr);text-align:center}
+.week span{padding:6px 0;border:1px solid transparent;border-radius:14px}
+.week .now{border-color:var(--teal);background:var(--mint)}
+.week b{display:block}
+.week i{display:block;width:7px;height:7px;border-radius:9px;background:var(--line);margin:4px auto 0}
+.week .done i{background:var(--blue)}
+.bar{display:flex;gap:2px;height:10px;margin-top:8px}
+.bar i{flex:1;background:var(--line);border-radius:4px}
+.bar i.on{background:var(--blue)}.bar i.ok{background:var(--teal)}.bar i.hi{background:var(--red)}
+nav{position:fixed;left:16px;right:16px;bottom:calc(10px + env(safe-area-inset-bottom));max-width:520px;margin:auto;display:flex;gap:4px;background:#fffffff2;border:1px solid var(--line);border-radius:30px;padding:6px;box-shadow:0 8px 24px #1e464826}
+nav button{border:0;border-radius:24px;background:none}
+nav button[aria-current]{background:var(--mint);color:var(--teal)}
+svg{width:100%;background:var(--card);border-radius:20px;border:1px solid var(--line)}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<nav id="nav"></nav>
+<script>
+const BASE={Pecho:['Press banca','Press inclinado con mancuernas','Aperturas'],Espalda:['Dominadas','Remo con barra','Jalón al pecho'],Hombros:['Press militar','Elevaciones laterales'],'Bíceps':['Curl con barra','Curl martillo'],'Tríceps':['Extensión en polea','Press francés'],'Cuádriceps':['Sentadilla','Prensa de piernas','Prensa lateral a una pierna','Extensión de cuádriceps'],Isquiosurales:['Peso muerto rumano','Curl femoral'],'Glúteos':['Hip thrust','Zancadas'],Pantorrillas:['Elevación de talones'],Abdomen:['Crunch en polea','Elevación de piernas']};
+let db={sets:[],custom:[]},blocked=false,tab='Hoy',sel='Press banca';
+try{const s=localStorage.getItem('series');if(s)db=JSON.parse(s)}catch(e){blocked=true}
+const $=id=>document.getElementById(id);
+const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const day=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const all=()=>[...Object.entries(BASE).flatMap(([m,l])=>l.map(n=>({n,m}))),...db.custom];
+const muscle=n=>(all().find(e=>e.n===n)||{}).m;
+function save(){
+  if(blocked)return alert('No se pudieron leer tus datos; no se guardará para no borrarlos.');
+  try{localStorage.setItem('series',JSON.stringify(db))}catch(e){alert('No se pudo guardar.')}
+}
+const options=()=>Object.keys(BASE).map(m=>`<optgroup label="${m}">${all().filter(e=>e.m===m).map(e=>`<option ${e.n===sel?'selected':''}>${esc(e.n)}</option>`).join('')}</optgroup>`).join('');
+const picker=()=>`<select aria-label="Ejercicio" onchange="sel=this.value;render()">${options()}</select>`;
+
+function strip(){
+  const d=new Date();d.setDate(d.getDate()-(d.getDay()+6)%7);
+  let h='',n=0;
+  for(const l of 'LMMJVSD'){
+    const k=day(d),done=db.sets.some(s=>s.d===k);if(done)n++;
+    h+=`<span class="${k===day()?'now':''} ${done?'done':''}">${l}<b>${d.getDate()}</b><i></i></span>`;
+    d.setDate(d.getDate()+1);
+  }
+  return `<div class="card"><div class="week">${h}</div><p class="soft">${n} ${n===1?'entreno':'entrenos'} esta semana</p></div>`;
+}
+function hoy(){
+  const mine=db.sets.filter(s=>s.ex===sel), prev=mine.filter(s=>s.d<day()), last=prev.length?prev[prev.length-1].d:null;
+  const ref=mine[mine.length-1]||{};
+  const today=db.sets.map((s,i)=>({...s,i})).filter(s=>s.d===day());
+  return `<h1>Entrenar hoy</h1>${strip()}${picker()}
+  <p class="soft">${last?'Última vez ('+last+'): '+prev.filter(s=>s.d===last).map(s=>s.kg+' kg × '+s.r).join(', '):'Sin registros anteriores.'}</p>
+  <div class="row"><input id="kg" inputmode="decimal" placeholder="Peso (kg)" aria-label="Peso en kg" value="${ref.kg??''}"><input id="r" inputmode="numeric" placeholder="Reps" aria-label="Repeticiones" value="${ref.r??''}"></div>
+  <button class="primary" onclick="add()">Guardar serie</button>
+  <h2>Series de hoy</h2>
+  ${today.map(s=>`<div class="item"><span>${esc(s.ex)}<br><span class="soft">${s.kg} kg × ${s.r}</span></span><button onclick="del(${s.i})">Borrar</button></div>`).join('')||'<p class="soft">Guarda tu primera serie.</p>'}
+  <h2>Nuevo ejercicio</h2>
+  <div class="row"><input id="nn" placeholder="Nombre"><select id="nm" aria-label="Músculo">${Object.keys(BASE).map(m=>`<option>${m}</option>`).join('')}</select></div>
+  <button onclick="create()">Agregar ejercicio</button>`;
+}
+function semana(){
+  const d=new Date();d.setDate(d.getDate()-(d.getDay()+6)%7);
+  const w=db.sets.filter(s=>s.d>=day(d)&&s.d<=day());
+  const ton=w.reduce((a,s)=>a+s.kg*s.r,0);
+  return `<h1>Esta semana</h1><p>${w.length} series, ${Math.round(ton).toLocaleString('es')} kg levantados</p>
+  <p class="soft">Referencia general: 10 a 20 series por músculo. Azul: menos; turquesa: en rango; rosa: más.</p>
+  ${Object.keys(BASE).map(m=>{const x=w.filter(s=>muscle(s.ex)===m),n=x.length,f=new Set(x.map(s=>s.d)).size,c=n>20?'hi':n>=10?'ok':'on';
+  return `<div class="card"><b>${m}</b> <span class="soft">${n} series, frecuencia ${f} ${f===1?'día':'días'}</span><div class="bar">${Array.from({length:20},(_,i)=>`<i class="${i<n?c:''}"></i>`).join('')}</div></div>`}).join('')}`;
+}
+function progreso(){
+  const by={};db.sets.filter(s=>s.ex===sel).forEach(s=>by[s.d]=Math.max(by[s.d]||0,s.kg));
+  const e=Object.entries(by).sort(),max=Math.max(...e.map(x=>x[1]),1);
+  const p=e.map((x,i)=>[e.length>1?15+i*290/(e.length-1):160,135-x[1]/max*115]);
+  return `<h1>Progreso</h1>${picker()}<h2>Peso máximo por día</h2>
+  ${e.length?`<svg viewBox="0 0 320 150" role="img" aria-label="Gráfica de peso máximo"><polyline fill="none" stroke="var(--blue)" stroke-width="3" points="${p.join(' ')}"/>${p.map(q=>`<circle cx="${q[0]}" cy="${q[1]}" r="4" fill="var(--blue)"/>`).join('')}</svg>${e.reverse().map(x=>`<div class="item"><span>${x[0]}</span><b>${x[1]} kg</b></div>`).join('')}`:'<p class="soft">Registra series para ver tu avance.</p>'}
+  <h2>Respaldo</h2><p class="soft">Tus datos viven solo en este iPhone.</p>
+  <button onclick="backup()">Exportar copia</button>
+  <p><label>Restaurar copia<input type="file" accept=".json" onchange="restore(this.files[0])"></label></p>`;
+}
+function add(){
+  const kg=parseFloat($('kg').value.replace(',','.')),r=parseInt($('r').value,10);
+  if(!(kg>=0&&r>0))return alert('Escribe el peso y las repeticiones.');
+  db.sets.push({d:day(),ex:sel,kg,r});save();render();
+}
+function del(i){if(confirm('¿Borrar esta serie?')){db.sets.splice(i,1);save();render()}}
+function create(){
+  const n=$('nn').value.trim();
+  if(!n||all().some(e=>e.n===n))return alert('Escribe un nombre que no exista.');
+  db.custom.push({n,m:$('nm').value});sel=n;save();render();
+}
+function backup(){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));
+  a.download='series-'+day()+'.json';a.click();
+}
+async function restore(f){
+  try{
+    const x=JSON.parse(await f.text());
+    if(!Array.isArray(x.sets)||!Array.isArray(x.custom))throw 0;
+    x.sets=x.sets.map(s=>({d:esc(s.d),ex:String(s.ex),kg:+s.kg||0,r:+s.r||0}));
+    if(confirm('Esto reemplaza tus datos actuales.')){db=x;blocked=false;save();render()}
+  }catch(e){alert('Ese archivo no es una copia válida.')}
+}
+function render(){
+  $('app').innerHTML={Hoy:hoy,Semana:semana,Progreso:progreso}[tab]();
+  $('nav').innerHTML=['Hoy','Semana','Progreso'].map(t=>`<button ${t===tab?'aria-current="page"':''} onclick="tab='${t}';render()">${t}</button>`).join('');
+}
+render();
+</script>
+</body>
+</html>
